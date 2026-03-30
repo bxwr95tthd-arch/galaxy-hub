@@ -1,0 +1,227 @@
+--// 🌌 GALAXY HUB (FULL BRAINROT VERSION)
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+-- CONFIG
+local Config = {
+    FPSBoost = false,
+    AutoSteal = false,
+    TeleportEnabled = true,
+    BrainrotESP = false,
+    UpdateRate = 0.2,
+    TeleportSpeed = 120
+}
+
+-- UI
+local gui = Instance.new("ScreenGui", PlayerGui)
+gui.Name = "GalaxyHub"
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 320, 0, 380)
+main.Position = UDim2.new(0.05,0,0.3,0)
+main.BackgroundColor3 = Color3.fromRGB(12,12,25)
+Instance.new("UICorner", main)
+
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "🌌 Galaxy Hub"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 18
+
+local content = Instance.new("Frame", main)
+content.Size = UDim2.new(1,-20,1,-60)
+content.Position = UDim2.new(0,10,0,50)
+content.BackgroundTransparency = 1
+
+local function createButton(text, y, func)
+    local b = Instance.new("TextButton", content)
+    b.Size = UDim2.new(1,0,0,40)
+    b.Position = UDim2.new(0,0,0,y)
+    b.BackgroundColor3 = Color3.fromRGB(30,30,50)
+    b.Text = text
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 14
+    Instance.new("UICorner", b)
+    b.MouseButton1Click:Connect(func)
+end
+
+-- SAFE TELEPORT
+local function safeTeleport(cf)
+    local char = Player.Character
+    if not char then return end
+
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return end
+
+    local plat = Instance.new("Part")
+    plat.Size = Vector3.new(6,1,6)
+    plat.Anchored = true
+    plat.Transparency = 1
+    plat.CanCollide = true
+    plat.CFrame = cf + Vector3.new(0,-3,0)
+    plat.Parent = Workspace
+
+    hrp.AssemblyLinearVelocity = Vector3.zero
+
+    local dist = (hrp.Position - cf.Position).Magnitude
+    local time = math.clamp(dist / Config.TeleportSpeed, 0.1, 1.5)
+
+    local tween = TweenService:Create(hrp, TweenInfo.new(time), {
+        CFrame = cf + Vector3.new(0,3,0)
+    })
+    tween:Play()
+    tween.Completed:Wait()
+
+    task.delay(0.5, function()
+        plat:Destroy()
+    end)
+end
+
+-- FIND BRAINROT
+local function getBrainrot()
+    local closest, dist = nil, math.huge
+    local char = Player.Character
+    if not char then return nil end
+
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+
+    for _, v in ipairs(Workspace:GetDescendants()) do
+        if v:IsA("ProximityPrompt") and v.Enabled then
+            local part = v.Parent
+            if part and part:IsA("BasePart") then
+                local d = (part.Position - hrp.Position).Magnitude
+                if d < 50 and d < dist then
+                    dist = d
+                    closest = v
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+-- AUTO STEAL
+local last = 0
+RunService.Heartbeat:Connect(function(dt)
+    if not Config.AutoSteal then return end
+
+    last += dt
+    if last < Config.UpdateRate then return end
+    last = 0
+
+    local prompt = getBrainrot()
+    if not prompt then return end
+
+    local part = prompt.Parent
+    if not part then return end
+
+    if Config.TeleportEnabled then
+        safeTeleport(part.CFrame)
+    end
+
+    pcall(function()
+        prompt:InputHoldBegin()
+        task.wait(0.1)
+        prompt:InputHoldEnd()
+    end)
+end)
+
+-- ESP
+local ESP = {}
+RunService.Heartbeat:Connect(function()
+    if not Config.BrainrotESP then
+        for _, v in pairs(ESP) do v:Destroy() end
+        ESP = {}
+        return
+    end
+
+    for _, v in ipairs(Workspace:GetDescendants()) do
+        if v:IsA("ProximityPrompt") then
+            local part = v.Parent
+            if part and part:IsA("BasePart") and not ESP[v] then
+                local h = Instance.new("Highlight")
+                h.FillColor = Color3.fromRGB(140,0,255)
+                h.OutlineColor = Color3.new(1,1,1)
+                h.Parent = part
+                ESP[v] = h
+            end
+        end
+    end
+end)
+
+-- FPS BOOST
+local function FPSBoost()
+    Lighting.GlobalShadows = false
+    Lighting.FogEnd = 1e9
+    for _, v in ipairs(Workspace:GetDescendants()) do
+        if v:IsA("BasePart") then
+            v.Material = Enum.Material.Plastic
+            v.CastShadow = false
+        end
+    end
+end
+
+-- BUTTONS
+createButton("Toggle Auto Steal", 0, function()
+    Config.AutoSteal = not Config.AutoSteal
+end)
+
+createButton("Toggle Teleport", 50, function()
+    Config.TeleportEnabled = not Config.TeleportEnabled
+end)
+
+createButton("Toggle Brainrot ESP", 100, function()
+    Config.BrainrotESP = not Config.BrainrotESP
+end)
+
+createButton("Toggle FPS Boost", 150, function()
+    Config.FPSBoost = not Config.FPSBoost
+    if Config.FPSBoost then FPSBoost() end
+end)
+
+createButton("Close UI", 200, function()
+    gui:Destroy()
+end)
+
+-- DRAG
+do
+    local drag, start, pos
+    main.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            start = i.Position
+            pos = main.Position
+        end
+    end)
+
+    UIS.InputEnded:Connect(function()
+        drag = false
+    end)
+
+    UIS.InputChanged:Connect(function(i)
+        if drag then
+            local delta = i.Position - start
+            main.Position = UDim2.new(
+                pos.X.Scale, pos.X.Offset + delta.X,
+                pos.Y.Scale, pos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
